@@ -1,0 +1,96 @@
+version: 2
+
+models:
+
+  - name: fct_orders
+    description: "Order-level fact table containing sales, payments and delivery metrics."
+
+    columns:
+      - name: order_id
+        description: "Unique order identifier."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
+
+      - name: order_status
+        data_tests:
+          - not_null
+
+      - name: total_order_value
+        data_tests:
+          - not_null
+
+  - name: fct_order_items
+    description: "Order-item-level fact table containing product and seller sales details."
+
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+
+      - name: order_item_id
+        data_tests:
+          - not_null
+
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+
+      - name: seller_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sellers')
+                field: seller_id
+
+      - name: price
+        data_tests:
+          - not_null
+
+      - name: total_item_value
+        data_tests:
+          - not_null
+          
+  - name: dim_customers
+    description: "Customer dimension with purchase history."
+
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_unique_id
+        data_tests:
+          - not_null
+
+  - name: dim_products
+    description: "Product dimension with category and product attributes."
+
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: dim_sellers
+    description: "Seller dimension with sales performance metrics."
+
+    columns:
+      - name: seller_id
+        data_tests:
+          - unique
+          - not_null

@@ -1,0 +1,117 @@
+name: ecommerce_analytics_warehouse
+services:
+
+  ecommerce-airflow-db:
+    image: postgres:16-alpine
+    container_name: ecommerce-airflow-db
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow_local_dev
+      POSTGRES_DB: airflow
+    volumes:
+      - ecommerce_airflow_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  ecommerce-airflow-init:
+    image: ecommerce-airflow:2.10.5-dbt1.9
+    container_name: ecommerce-airflow-init
+    depends_on:
+      ecommerce-airflow-db:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment: &airflow-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow_local_dev@ecommerce-airflow-db/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "False"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ecommerce_warehouse
+      POSTGRES_USER: retailpulse_admin
+      PYTHONPATH: /opt/airflow/ecommerce
+      DBT_PROFILES_DIR: /opt/airflow/ecommerce/airflow/dbt_profiles
+    volumes: &airflow-volumes
+      - ../../airflow/dags:/opt/airflow/dags
+      - ../../airflow/logs:/opt/airflow/logs
+      - ../../:/opt/airflow/ecommerce
+    networks:
+      - default
+      - retailpulse
+    entrypoint: /bin/bash
+    command: -c "airflow db migrate"
+    restart: "no"
+
+  ecommerce-airflow-webserver:
+    image: ecommerce-airflow:2.10.5-dbt1.9
+    container_name: ecommerce-airflow-webserver
+    depends_on:
+      ecommerce-airflow-db:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment: *airflow-env
+    volumes: *airflow-volumes
+    networks:
+      - default
+      - retailpulse
+    ports:
+      - "8085:8080"
+    command: webserver
+    restart: unless-stopped
+
+  ecommerce-airflow-scheduler:
+    image: ecommerce-airflow:2.10.5-dbt1.9
+    container_name: ecommerce-airflow-scheduler
+    depends_on:
+      ecommerce-airflow-db:
+        condition: service_healthy
+    env_file:
+      - ../../.env
+    environment: *airflow-env
+    volumes: *airflow-volumes
+    networks:
+      - default
+      - retailpulse
+    command: scheduler
+    restart: unless-stopped
+
+  ecommerce-metabase:
+    image: metabase/metabase:v0.52.10
+    container_name: ecommerce-metabase
+    ports:
+      - "3001:3000"
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: ecommerce-airflow-db
+      MB_DB_PORT: 5432
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: airflow
+      MB_DB_PASS: airflow_local_dev
+    volumes:
+      - ecommerce_metabase_data:/metabase-data
+    depends_on:
+      ecommerce-airflow-db:
+        condition: service_healthy
+    networks:
+      - default
+      - retailpulse
+    restart: unless-stopped
+
+volumes:
+  ecommerce_airflow_db_data:
+  ecommerce_metabase_data:
+
+networks:
+  default:
+    name: ecommerce_airflow_network
+
+  retailpulse:
+    external: true
+    name: docker_default

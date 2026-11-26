@@ -1,0 +1,19 @@
+# Database connectivity
+psycopg2-binary==2.9.11
+SQLAlchemy==2.0.44
+
+# Data processing
+pandas==2.3.3
+numpy==2.3.4
+
+# Environment configuration
+python-dotenv==1.2.1
+
+# HTTP ingestion
+requests==2.32.5
+
+# Testing
+pytest==9.0.2
+
+# Logging and validation
+pydantic==2.12.4
